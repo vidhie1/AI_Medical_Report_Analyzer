@@ -1,0 +1,2374 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="ui-title">AI Medical Report Analyzer</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load jsPDF and html2canvas for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Use Inter font family -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+            overflow-x: hidden;
+            overflow-y: auto;
+            min-height: 100vh;
+            padding-top: 1rem;
+            padding-bottom: 2rem;
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        header {
+            overflow: visible !important;
+        }
+        #ui-subtitle {
+            overflow: visible !important;
+            text-overflow: unset !important;
+            white-space: normal !important;
+            display: block !important;
+        }
+        .container-card {
+            box-shadow: 0 10px 25px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .health-term-link {
+            -webkit-user-select: none !important;
+            -moz-user-select: none !important;
+            -ms-user-select: none !important;
+            user-select: none !important;
+            cursor: pointer !important;
+        }
+        .health-term-link::selection {
+            background: transparent !important;
+        }
+        .health-term-link::-moz-selection {
+            background: transparent !important;
+        }
+        .section-card {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .section-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.15);
+        }
+        .gradient-bg-blue {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .gradient-bg-green {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        }
+        .gradient-bg-cyan {
+            background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+        }
+        
+        /* Print Styles */
+        @media print {
+            body {
+                background: white !important;
+                padding: 0 !important;
+            }
+            
+            /* Hide non-essential elements */
+            .no-print {
+                display: none !important;
+            }
+            
+            /* Hide upload form, buttons, etc. */
+            form,
+            #export-pdf-btn,
+            #print-btn,
+            #copy-summary-btn,
+            button,
+            #loading,
+            #health-library-search,
+            #qa-input,
+            #qa-ask-button,
+            #play-translated-audio,
+            #play-english-audio,
+            header {
+                display: none !important;
+            }
+            
+            /* Show analysis results */
+            #analysis-results-container {
+                display: block !important;
+                max-width: 100% !important;
+                padding: 20px !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            
+            /* Optimize for print */
+            .section-card {
+                page-break-inside: avoid;
+                margin-bottom: 20px;
+            }
+            
+            /* Better spacing */
+            h1, h2, h3 {
+                page-break-after: avoid;
+            }
+            
+            /* Remove backgrounds for better printing */
+            .bg-gradient-to-r,
+            .bg-gradient-to-br,
+            .bg-blue-50,
+            .bg-green-50,
+            .bg-red-50,
+            .bg-yellow-50 {
+                background: white !important;
+            }
+            
+            /* Ensure text is readable */
+            * {
+                color: black !important;
+            }
+            
+            /* Page breaks */
+            .page-break {
+                page-break-before: always;
+            }
+            
+            /* Support for all languages - ensure Unicode characters render */
+            * {
+                font-family: 'Inter', 'Arial Unicode MS', 'Noto Sans', sans-serif !important;
+                unicode-bidi: embed;
+            }
+            
+            /* Handle RTL languages if needed */
+            [dir="rtl"] {
+                direction: rtl;
+                text-align: right;
+            }
+            
+            /* Ensure proper text rendering for non-Latin scripts */
+            body {
+                -webkit-font-smoothing: antialiased;
+                -moz-osx-font-smoothing: grayscale;
+            }
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-4 md:p-6 lg:p-8">
+
+    <div class="max-w-4xl mx-auto px-4">
+        
+        <!-- Header -->
+        <header class="text-center mb-12 pt-4">
+            <div class="inline-block p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-2xl shadow-lg mb-4">
+                <h1 id="ui-main-title" class="text-3xl sm:text-4xl md:text-5xl font-extrabold bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent break-words">AI Medical Report Analyzer</h1>
+            </div>
+            <p id="ui-subtitle" class="text-base sm:text-lg md:text-xl text-gray-700 mt-4 font-medium px-2 break-words" style="line-height: 1.7; padding-bottom: 0.75rem; min-height: 3rem; overflow: visible !important;">Your intelligent healthcare companion for understanding medical reports</p>
+            <div class="flex flex-wrap justify-center items-center gap-2 mt-4 text-xs sm:text-sm text-gray-500 px-2">
+                <svg class="w-5 h-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                </svg>
+                <span id="ui-badge-multilang" class="whitespace-nowrap">Multi-language Support</span>
+                <span class="mx-1 sm:mx-2">•</span>
+                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-blue-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
+                    <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/>
+                </svg>
+                <span id="ui-badge-ai" class="whitespace-nowrap">AI-Powered Analysis</span>
+                <span class="mx-1 sm:mx-2">•</span>
+                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-purple-500 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/>
+                </svg>
+                <span id="ui-badge-therapy" class="whitespace-nowrap">Natural Therapy</span>
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Column 1: Input and Controls -->
+            <div class="lg:col-span-1 p-6 bg-white rounded-xl container-card h-fit lg:sticky lg:top-8 shadow-lg border border-gray-100">
+                <div class="flex items-center gap-2 mb-6">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg flex items-center justify-center">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                    </div>
+                    <h2 id="ui-section-1-title" class="text-xl font-bold text-gray-800">Upload Report & Language</h2>
+                </div>
+                <form id="analysis-form">
+                    <div class="mb-4">
+                        <label id="ui-upload-label" for="report_file" class="block text-sm font-medium text-gray-600 mb-2">Upload Report (PDF/Image)</label>
+                        <input type="file" id="report_file" name="report_file" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition duration-150" required>
+                    </div>
+
+                    <div class="mb-6">
+                        <label id="ui-translate-label" for="language" class="block text-sm font-medium text-gray-600 mb-2">Translate Application To</label>
+                        <select id="language" name="language" class="w-full p-2.5 bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            <option value="en">English (Default)</option>
+                            <option value="hi">Hindi (हिंदी)</option>
+                            <option value="ta">Tamil (தமிழ்)</option>
+                            <option value="te">Telugu (తెలుగు)</option>
+                            <option value="mr">Marathi (मराठी)</option>
+                        </select>
+                    </div>
+
+                    <button id="ui-button-analyze" type="submit" class="w-full bg-gradient-to-r from-blue-600 to-cyan-600 text-white py-3.5 px-6 rounded-xl font-semibold hover:from-blue-700 hover:to-cyan-700 transition-all duration-300 transform hover:scale-[1.02] shadow-lg hover:shadow-xl flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                        </svg>
+                        <span>Analyze Report</span>
+                    </button>
+                    <div id="loading" class="loading-overlay">
+                        <svg class="animate-spin -ml-1 mr-3 h-8 w-8 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span class="text-blue-600 font-semibold">Analyzing...</span>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Column 2: Analysis Results -->
+            <div class="lg:col-span-2 space-y-6">
+                <div id="analysis-results-container" class="bg-white p-8 rounded-2xl container-card hidden shadow-xl">
+                    <div class="flex items-center justify-between mb-8 pb-4 border-b-2 border-green-200">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center shadow-lg">
+                                <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                            <h1 id="ui-analysis-title" class="text-3xl font-extrabold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">Analysis Results</h1>
+                        </div>
+                        <!-- Export & Share Buttons -->
+                        <div class="flex items-center gap-2">
+                            <button id="export-pdf-btn" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 text-white rounded-lg hover:from-blue-700 hover:to-cyan-700 transition-all duration-200 shadow-md hover:shadow-lg" title="Download as PDF">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                <span id="ui-export-pdf-text" class="hidden sm:inline">PDF</span>
+                            </button>
+                            <button id="print-btn" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg hover:from-purple-700 hover:to-pink-700 transition-all duration-200 shadow-md hover:shadow-lg" title="Print Report">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                                </svg>
+                                <span id="ui-print-text" class="hidden sm:inline">Print</span>
+                            </button>
+                            <button id="copy-summary-btn" class="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-lg hover:from-green-700 hover:to-emerald-700 transition-all duration-200 shadow-md hover:shadow-lg" title="Copy Summary">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                                </svg>
+                                <span id="ui-copy-text" class="hidden sm:inline">Copy</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Summary & Audio -->
+                    <div class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-blue-50 to-white p-6 rounded-xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-2-title" class="text-xl font-bold text-gray-800">Summary & Audio</h3>
+                        </div>
+                        
+                        <!-- Translated Summary & Audio -->
+                        <div class="bg-gradient-to-br from-blue-50 to-indigo-50 p-5 rounded-xl mb-4 border-2 border-blue-200 shadow-sm">
+                            <p id="ui-summary-selected-lang" class="font-semibold text-blue-800 mb-3 text-lg">Summary in Selected Language:</p>
+                            <div id="summary-translated" class="text-gray-800 text-base leading-relaxed"></div>
+                            <button id="play-translated-audio" class="mt-4 bg-gradient-to-r from-blue-500 to-indigo-500 text-white text-sm py-2.5 px-5 rounded-full hover:from-blue-600 hover:to-indigo-600 transition-all duration-200 transform hover:scale-105 shadow-md hover:shadow-lg flex items-center gap-2 font-medium" disabled>
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z"/>
+                                </svg>
+                                <span id="ui-play-audio">Play Audio</span>
+                            </button>
+                            <audio id="audio-translated" style="display:none;"></audio>
+                        </div>
+                        
+                        <!-- English Summary & Audio -->
+                        <div class="bg-gradient-to-br from-gray-50 to-slate-50 p-5 rounded-xl border-2 border-gray-200 shadow-sm">
+                            <p id="ui-summary-english" class="font-semibold text-gray-800 mb-3 text-lg">Original English Summary:</p>
+                            <div id="summary-english" class="text-gray-800 text-sm leading-relaxed"></div>
+                            <button id="play-english-audio" class="mt-4 bg-gradient-to-r from-gray-500 to-slate-500 text-white text-sm py-2.5 px-5 rounded-full hover:from-gray-600 hover:to-slate-600 transition-all duration-200 transform hover:scale-105 shadow-md hover:shadow-lg flex items-center gap-2 font-medium" disabled>
+                                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M18 3a1 1 0 00-1.196-.98l-10 2A1 1 0 006 5v9.114A4.369 4.369 0 005 14c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V7.82l8-1.6v5.894A4.37 4.37 0 0015 12c-1.657 0-3 .895-3 2s1.343 2 3 2 3-.895 3-2V3z"/>
+                                </svg>
+                                <span id="ui-play-english-audio">Play English Audio</span>
+                            </button>
+                            <audio id="audio-english" style="display:none;"></audio>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Critical Signals -->
+                    <div class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-red-50 to-orange-50 p-6 rounded-xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-red-500 to-orange-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-3-title" class="text-xl font-bold text-gray-800">Critical Signals</h3>
+                        </div>
+                        <ul id="critical-signals-list" class="space-y-3">
+                            <li id="no-critical-signals" class="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200 text-green-700 font-medium">
+                                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                                <span>No critical signals flagged. Always consult your doctor.</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Section 3b: Health Status & Insights -->
+                    <div class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-indigo-50 to-purple-50 p-6 rounded-xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-purple-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-risk-title" class="text-xl font-bold text-gray-800"><span id="ui-section-health-title">Health Status & Insights</span></h3>
+                        </div>
+                        <div id="health-insights-container"></div>
+                        <p id="risk-advice-note" class="text-sm text-gray-500 mt-2">Analysis is advisory only; consult your physician for medical decisions.</p>
+                    </div>
+
+                    <!-- Section 4: Natural Therapy -->
+                    <div class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-green-50 to-emerald-50 p-6 rounded-xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-4-title" class="text-xl font-bold text-gray-800">Natural Therapy Recommendations</h3>
+                        </div>
+                        <div id="therapy-recommendations" class="space-y-4">
+                            <p id="ui-no-therapy" class="italic text-gray-500">No specific natural therapy recommendations generated based on the current results.</p>
+                        </div>
+                    </div>
+
+                    <!-- Section 4b: Health Library -->
+                    <div id="health-library-section" class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-cyan-50 to-blue-50 p-6 rounded-xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-health-library-title" class="text-xl font-bold text-gray-800">Health Library</h3>
+                        </div>
+                        <p id="ui-health-library-description" class="text-sm text-gray-600 mb-3">Click on any medical term in your report to understand what it means in simple language.</p>
+                        <div class="mb-3">
+                            <input type="text" id="health-library-search" placeholder="Search medical terms (e.g., Hemoglobin, Anemia, Diabetes)..." 
+                                   class="w-full p-2.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
+                        </div>
+                        <div id="health-library-results" class="bg-cyan-50 p-4 rounded-lg border border-cyan-200 hidden">
+                            <!-- Health library entries will appear here -->
+                        </div>
+                        <div id="health-library-selected" class="mt-4 hidden">
+                            <!-- Selected term explanation -->
+                        </div>
+                    </div>
+
+                    <!-- Section 5a: Lab Value Consistency Check -->
+                    <div id="consistency-section" class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-yellow-50 to-orange-50 p-6 rounded-xl hidden">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-consistency-title" class="text-xl font-bold text-gray-800">Lab Value Consistency Check</h3>
+                        </div>
+                        <div id="consistency-results"></div>
+                    </div>
+
+                    <!-- Section 5b: Recommended Next Tests -->
+                    <div id="test-recommendations-section" class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-indigo-50 to-blue-50 p-6 rounded-xl hidden">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-indigo-500 to-blue-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-test-recommendations-title" class="text-xl font-bold text-gray-800">Recommended Next Tests</h3>
+                        </div>
+                        <p id="test-recommendations-intro" class="text-sm text-gray-600 mb-4">Based on your current results, we recommend the following tests:</p>
+                        <div id="test-recommendations-list"></div>
+                    </div>
+
+                    <!-- Section 5c: Emergency Action Plan -->
+                    <div id="emergency-plan-section" class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-red-50 to-pink-50 p-6 rounded-xl hidden">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-red-500 to-pink-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-emergency-plan-title" class="text-xl font-bold text-gray-800">Emergency Action Plan</h3>
+                        </div>
+                        <div id="emergency-plan-content"></div>
+                    </div>
+
+                    <!-- Section 5: Q&A Bot -->
+                    <div class="mb-6 pb-6 border-b border-gray-200 section-card bg-gradient-to-br from-purple-50 to-pink-50 p-6 rounded-xl">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                                </svg>
+                            </div>
+                            <h3 id="ui-section-5-title" class="text-xl font-bold text-gray-800">AI Q&A Assistant</h3>
+                        </div>
+                        <div id="qa-messages" class="bg-gray-100 p-4 rounded-lg h-32 overflow-y-auto mb-4 text-sm space-y-2">
+                            <p id="ui-qa-initial-msg" class="text-gray-500">Ask the bot questions about your report, like 'What does high FBS mean?' or 'What are my next steps?'</p>
+                        </div>
+                        <div class="flex">
+                            <input id="qa-input" type="text" class="flex-grow p-3 border-2 border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-purple-500 shadow-sm transition-all" placeholder="Ask your question...">
+                            <button id="qa-ask-button" class="bg-gradient-to-r from-purple-600 to-pink-600 text-white px-6 py-3 rounded-xl hover:from-purple-700 hover:to-pink-700 transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl font-semibold disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <span>Ask</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Section 6: OCR & NER (Transparency) -->
+                    <div>
+                        <h3 id="ui-section-6-title" class="text-xl font-semibold text-gray-700 mb-3">6. Full OCR Transcription & NER Output (For Transparency)</h3>
+                        <div id="ner-output" class="mb-4">
+                            <p id="ui-ner-title" class="font-medium text-gray-700 mb-1">Named Entities (NER) Detected:</p>
+                            <div id="ner-list" class="text-sm bg-gray-100 p-3 rounded-lg overflow-x-auto"></div>
+                        </div>
+                        <p class="font-medium text-gray-700 mb-1">Raw OCR Text:</p>
+                        <pre id="ocr-text" class="text-sm bg-gray-100 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap"></pre>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+        
+        <!-- Error/Success Message Box -->
+        <div id="message-box" class="fixed top-4 right-4 p-4 rounded-lg shadow-lg text-white hidden transition duration-300 ease-in-out"></div>
+
+        <!-- Important Instructions Modal -->
+        <div id="instruction-modal" class="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                <div class="sticky top-0 bg-gradient-to-r from-red-500 to-orange-500 text-white p-6 rounded-t-2xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 id="instruction-modal-title" class="text-2xl font-bold flex items-center gap-2">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                            <span id="instruction-modal-title-text">Important Instructions</span>
+                        </h2>
+                        <button id="instruction-modal-close-btn" class="text-white hover:text-gray-200 transition-colors">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <!-- Language Selector in Modal -->
+                    <div class="flex items-center gap-2">
+                        <label for="instruction-modal-language" class="text-sm font-medium text-white/90 flex items-center gap-1">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/>
+                            </svg>
+                            <span>Language:</span>
+                        </label>
+                        <select id="instruction-modal-language" class="bg-white/20 backdrop-blur-sm text-white border border-white/30 rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-white/50 focus:border-white/50 hover:bg-white/30 transition-all">
+                            <option value="en" class="text-gray-900">English</option>
+                            <option value="hi" class="text-gray-900">Hindi (हिंदी)</option>
+                            <option value="ta" class="text-gray-900">Tamil (தமிழ்)</option>
+                            <option value="te" class="text-gray-900">Telugu (తెలుగు)</option>
+                            <option value="mr" class="text-gray-900">Marathi (मराठी)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="bg-red-50 border-l-4 border-red-500 p-4 rounded">
+                        <p id="instruction-modal-disclaimer" class="font-bold text-red-800 text-lg mb-2">⚠️ Important Disclaimer</p>
+                        <p id="instruction-modal-text1" class="text-gray-700 mb-3">
+                            This system provides AI-powered analysis and interpretation of medical reports. The information provided is for educational and informational purposes only.
+                        </p>
+                        <p id="instruction-modal-text2" class="text-gray-700 mb-3 font-semibold">
+                            ⚠️ These are just analyses - NOT medical diagnoses. Always consult with a qualified healthcare professional before making any health-related decisions.
+                        </p>
+                        <p id="instruction-modal-text3" class="text-gray-700 font-semibold">
+                            🚫 We do NOT recommend any medications. Do not start, stop, or change any medication based on this analysis without consulting your doctor.
+                        </p>
+                    </div>
+                    
+                    <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded">
+                        <p id="instruction-modal-text4" class="font-bold text-blue-800 text-lg mb-3">📋 Steps to Follow:</p>
+                        <ol class="list-decimal list-inside space-y-2 text-gray-700">
+                            <li id="instruction-modal-step1">Review the analysis provided by this system</li>
+                            <li id="instruction-modal-step2">Share the results with your healthcare provider</li>
+                            <li id="instruction-modal-step3">Discuss any concerns or questions with your doctor</li>
+                            <li id="instruction-modal-step4">Follow your doctor's professional medical advice</li>
+                            <li id="instruction-modal-step5">Do not self-diagnose or self-medicate based on this analysis</li>
+                        </ol>
+                    </div>
+                    
+                    <div class="flex gap-3 pt-4">
+                        <button id="instruction-modal-acknowledge-btn" class="flex-1 bg-gradient-to-r from-green-600 to-emerald-600 text-white py-3 px-6 rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 transition-all duration-200 transform hover:scale-105 shadow-lg">
+                            <span id="instruction-modal-acknowledge-text">I Understand and Agree</span>
+                        </button>
+                        <button id="instruction-modal-close-btn-2" class="px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-xl font-semibold hover:bg-gray-50 transition-all">
+                            <span id="instruction-modal-close-text">Close</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Font Awesome for Icons -->
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+
+    <script>
+        // --- WAV Conversion Helper Functions (Mandatory for TTS API) ---
+
+        /** Converts a base64 string to an ArrayBuffer. */
+        const base64ToArrayBuffer = (base64) => {
+            const binary_string = window.atob(base64);
+            const len = binary_string.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary_string.charCodeAt(i);
+            }
+            return bytes.buffer;
+        };
+
+        /** Converts raw PCM audio data (Int16Array) into a WAV Blob. */
+        const pcmToWav = (pcm16, sampleRate = 16000) => {
+            const pcmLength = pcm16.length * 2; // 2 bytes per sample (Int16)
+            const buffer = new ArrayBuffer(44 + pcmLength);
+            const view = new DataView(buffer);
+            let offset = 0;
+            const LE = true; // Little-Endian for WAV standard
+
+            // Helper function to write a string (4 chars)
+            const writeString = (s) => {
+                for (let i = 0; i < s.length; i++) {
+                    view.setUint8(offset++, s.charCodeAt(i));
+                }
+            };
+
+            // RIFF chunk
+            writeString('RIFF');
+            view.setUint32(offset, 36 + pcmLength, LE); offset += 4; // ChunkSize
+            writeString('WAVE');
+
+            // fmt chunk
+            writeString('fmt ');
+            view.setUint32(offset, 16, LE); offset += 4; // Subchunk1Size (16 for PCM)
+            view.setUint16(offset, 1, LE); offset += 2; // AudioFormat (1 for PCM)
+            view.setUint16(offset, 1, LE); offset += 2; // NumChannels (1 for Mono)
+            view.setUint32(offset, sampleRate, LE); offset += 4; // SampleRate
+            view.setUint32(offset, sampleRate * 2, LE); offset += 4; // ByteRate (SampleRate * 1 Channel * 2 Bytes)
+            view.setUint16(offset, 2, LE); offset += 2; // BlockAlign (1 Channel * 2 Bytes)
+            view.setUint16(offset, 16, LE); offset += 2; // BitsPerSample (16 bit)
+
+            // data chunk
+            writeString('data');
+            view.setUint32(offset, pcmLength, LE); offset += 4; // Subchunk2Size
+
+            // Write the PCM data
+            for (let i = 0; i < pcm16.length; i++) {
+                view.setInt16(offset, pcm16[i], LE);
+                offset += 2;
+            }
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        };
+
+
+        // --- UI & Application Logic ---
+
+        const state = {
+            ocrText: "",
+            currentHealthLibraryTerm: null, // Store currently displayed health library term key
+            // FIX: Robust initialization block to guarantee a valid string is passed to JSON.parse
+            uiTranslations: (() => {
+                try {
+                    // CRITICAL STEP: Get the raw string, remove quotes/trim whitespace, and check for 'None'
+                    let rawJson = '{{ translations|tojson|safe }}'.trim();
+                    if (rawJson.startsWith('"') && rawJson.endsWith('"')) {
+                        rawJson = rawJson.substring(1, rawJson.length - 1).trim();
+                    }
+                    if (!rawJson || rawJson === 'None' || rawJson === '{}') {
+                         throw new Error("Empty or invalid Flask translation injection.");
+                    }
+                    return JSON.parse(rawJson);
+                } catch (e) {
+                    console.error("Initial JSON parsing error: ", e);
+                    // Provide a stable, hardcoded English fallback if injection fails
+                    return {
+                        title: "AI Medical Report Analyzer",
+                        subtitle: "Your intelligent healthcare companion for understanding medical reports",
+                        section_1_title: "1. Upload Report & Select Language",
+                        upload_label: "Upload Report (PDF/Image)",
+                        translate_label: "Translate Application To",
+                        button_analyze: "Analyze Report (Run Pipeline)",
+                        analysis_title: "Analysis Results",
+                        section_2_title: "Layman Summary & Audio (TTS)",
+                        summary_selected_lang: "Summary in Selected Language:",
+                        play_audio: "Play Audio",
+                        summary_english: "Original English Summary:",
+                        play_english_audio: "Play English Audio",
+                        section_3_title: "2. Critical Signals Flagged",
+                        no_critical_signals: "No critical signals flagged. Always consult your doctor.",
+                        section_4_title: "3. Natural Therapy Recommendations",
+                        yoga_poses: "Yoga Poses:",
+                        pranayama: "Breathing (Pranayama):",
+                        lifestyle_tips: "Lifestyle Tips:",
+                        no_therapy: "No specific natural therapy recommendations generated based on the current results.",
+                        section_5_title: "4. Context-Aware AI Q&A Bot",
+                        qa_placeholder: "Ask your question...",
+                        qa_ask_button: "Ask",
+                        qa_initial_msg: "Ask the bot questions about your report, like 'What does high FBS mean?' or 'What are my next steps?'",
+                        section_6_title: "5. Full OCR Transcription & NER Output (For Transparency)",
+                        ner_title: "Named Entities (NER) Detected:",
+                        qa_context_ready: "Q&A Bot is ready. Ask any questions about the report!",
+                    };
+                }
+            })(),
+        };
+
+        // Export & Share Functions - Generate PDF with Unicode support
+        function exportToPDF() {
+            const container = document.getElementById('analysis-results-container');
+            if (!container || container.classList.contains('hidden')) {
+                showMessage('No analysis results to export. Please analyze a report first.', 'error');
+                return;
+            }
+            
+            showMessage('Generating PDF with Unicode support...', 'info');
+            
+            // Get current language
+            const currentLang = document.getElementById('language')?.value || 'en';
+            const langNames = { 'en': 'English', 'hi': 'Hindi', 'mr': 'Marathi', 'ta': 'Tamil', 'te': 'Telugu' };
+            const langName = langNames[currentLang] || 'English';
+            
+            // For non-English languages, use html2canvas to preserve Unicode rendering
+            // For English, use text-based PDF
+            if (currentLang === 'en') {
+                generateTextBasedPDF(container, langName);
+            } else {
+                generateUnicodePDF(container, langName, currentLang);
+            }
+        }
+        
+        // Generate text-based PDF for English (searchable text)
+        function generateTextBasedPDF(container, langName) {
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                
+                const getTextContent = (element) => {
+                    if (!element) return '';
+                    return (element.innerText || element.textContent || '').trim();
+                };
+                
+                const splitText = (pdf, text, maxWidth, x, y, lineHeight) => {
+                    const lines = pdf.splitTextToSize(text, maxWidth);
+                    let currentY = y;
+                    lines.forEach(line => {
+                        if (currentY > 280) {
+                            pdf.addPage();
+                            currentY = 20;
+                        }
+                        pdf.text(line, x, currentY);
+                        currentY += lineHeight;
+                    });
+                    return currentY;
+                };
+                
+                const margin = 20;
+                const maxWidth = 210 - (margin * 2);
+                let yPos = 20;
+                const lineHeight = 7;
+                const sectionSpacing = 10;
+                
+                // Header
+                pdf.setFontSize(18);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Health Report Analysis', margin, yPos);
+                yPos += lineHeight + 2;
+                
+                pdf.setFontSize(10);
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(`Language: ${langName}`, margin, yPos);
+                yPos += 5;
+                pdf.text(`Date: ${new Date().toLocaleDateString()}`, margin, yPos);
+                yPos += sectionSpacing;
+                
+                // Summary Section
+                const summaryTranslated = document.getElementById('summary-translated');
+                if (summaryTranslated && getTextContent(summaryTranslated)) {
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text('Summary:', margin, yPos);
+                    yPos += lineHeight + 2;
+                    
+                    pdf.setFontSize(11);
+                    pdf.setFont('helvetica', 'normal');
+                    const summaryText = getTextContent(summaryTranslated);
+                    yPos = splitText(pdf, summaryText, maxWidth, margin, yPos, lineHeight);
+                    yPos += sectionSpacing;
+                }
+                
+                // English Summary
+                const summaryEnglish = document.getElementById('summary-english');
+                if (summaryEnglish && getTextContent(summaryEnglish)) {
+                    if (yPos > 270) {
+                        pdf.addPage();
+                        yPos = 20;
+                    }
+                    
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text('English Summary:', margin, yPos);
+                    yPos += lineHeight + 2;
+                    
+                    pdf.setFontSize(11);
+                    pdf.setFont('helvetica', 'normal');
+                    const englishText = getTextContent(summaryEnglish);
+                    yPos = splitText(pdf, englishText, maxWidth, margin, yPos, lineHeight);
+                    yPos += sectionSpacing;
+                }
+                
+                // Critical Signals
+                const criticalSignals = document.getElementById('critical-signals-list');
+                if (criticalSignals && criticalSignals.children.length > 0) {
+                    if (yPos > 270) {
+                        pdf.addPage();
+                        yPos = 20;
+                    }
+                    
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text('Critical Signals:', margin, yPos);
+                    yPos += lineHeight + 2;
+                    
+                    pdf.setFontSize(11);
+                    pdf.setFont('helvetica', 'normal');
+                    Array.from(criticalSignals.children).forEach(li => {
+                        const signalText = getTextContent(li);
+                        if (signalText && !signalText.includes('No critical signals')) {
+                            if (yPos > 280) {
+                                pdf.addPage();
+                                yPos = 20;
+                            }
+                            pdf.text('• ' + signalText, margin + 5, yPos);
+                            yPos += lineHeight;
+                        }
+                    });
+                    yPos += sectionSpacing;
+                }
+                
+                // Health Insights
+                const healthInsights = document.getElementById('health-insights-container');
+                if (healthInsights && getTextContent(healthInsights)) {
+                    if (yPos > 270) {
+                        pdf.addPage();
+                        yPos = 20;
+                    }
+                    
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text('Health Status & Insights:', margin, yPos);
+                    yPos += lineHeight + 2;
+                    
+                    pdf.setFontSize(11);
+                    pdf.setFont('helvetica', 'normal');
+                    const insightsText = getTextContent(healthInsights);
+                    yPos = splitText(pdf, insightsText, maxWidth, margin, yPos, lineHeight);
+                    yPos += sectionSpacing;
+                }
+                
+                // Therapy Recommendations
+                const therapyDiv = document.getElementById('therapy-recommendations');
+                if (therapyDiv && getTextContent(therapyDiv) && !getTextContent(therapyDiv).includes('No specific natural therapy')) {
+                    if (yPos > 270) {
+                        pdf.addPage();
+                        yPos = 20;
+                    }
+                    
+                    pdf.setFontSize(14);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.text('Natural Therapy Recommendations:', margin, yPos);
+                    yPos += lineHeight + 2;
+                    
+                    pdf.setFontSize(11);
+                    pdf.setFont('helvetica', 'normal');
+                    const therapyText = getTextContent(therapyDiv);
+                    yPos = splitText(pdf, therapyText, maxWidth, margin, yPos, lineHeight);
+                    yPos += sectionSpacing;
+                }
+                
+                // Footer
+                if (yPos > 280) {
+                    pdf.addPage();
+                    yPos = 280;
+                } else {
+                    yPos = 280;
+                }
+                
+                pdf.setFontSize(9);
+                pdf.setFont('helvetica', 'italic');
+                pdf.text('Generated by AI Medical Report Analyzer', margin, yPos);
+                pdf.text('This analysis is for informational purposes only. Please consult your physician for medical decisions.', margin, yPos + 5);
+                
+                const fileName = `Health_Report_Analysis_${langName}_${new Date().toISOString().split('T')[0]}.pdf`;
+                pdf.save(fileName);
+                showMessage('PDF downloaded successfully!', 'success');
+                
+            } catch (error) {
+                console.error('PDF generation error:', error);
+                showMessage('Failed to generate PDF: ' + error.message, 'error');
+            }
+        }
+        
+        // Generate PDF with Unicode support using html2canvas (for Hindi, Marathi, Tamil, Telugu)
+        function generateUnicodePDF(container, langName, langCode) {
+            // Ensure container is visible
+            const wasHidden = container.classList.contains('hidden');
+            if (wasHidden) {
+                container.classList.remove('hidden');
+            }
+            
+            // Scroll to ensure content is visible
+            container.scrollIntoView({ behavior: 'instant', block: 'start' });
+            
+            // Wait for fonts to load
+            setTimeout(() => {
+                html2canvas(container, {
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    allowTaint: true,
+                    removeContainer: false,
+                    onclone: (clonedDoc) => {
+                        const clonedContainer = clonedDoc.getElementById('analysis-results-container');
+                        if (clonedContainer) {
+                            // Ensure all Unicode text is visible
+                            clonedContainer.style.visibility = 'visible';
+                            clonedContainer.style.display = 'block';
+                            clonedContainer.style.opacity = '1';
+                            clonedContainer.classList.remove('hidden');
+                            
+                            // Ensure fonts are loaded for Unicode characters
+                            clonedContainer.style.fontFamily = 'Inter, "Noto Sans", Arial, sans-serif';
+                            
+                            // Make all hidden elements visible
+                            const allHidden = clonedContainer.querySelectorAll('.hidden');
+                            allHidden.forEach(el => el.classList.remove('hidden'));
+                            
+                            // Ensure all text elements are visible
+                            const allElements = clonedContainer.querySelectorAll('*');
+                            allElements.forEach(el => {
+                                if (el.style) {
+                                    if (el.style.display === 'none') el.style.display = '';
+                                    if (el.style.visibility === 'hidden') el.style.visibility = 'visible';
+                                    if (el.style.opacity === '0') el.style.opacity = '1';
+                                }
+                            });
+                        }
+                    }
+                }).then(canvas => {
+                    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+                        throw new Error('Failed to capture content. Please try again.');
+                    }
+                    
+                    const imgData = canvas.toDataURL('image/png', 1.0);
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF('p', 'mm', 'a4');
+                    
+                    const imgWidth = 210;
+                    const pageHeight = 295;
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    let heightLeft = imgHeight;
+                    let position = 0;
+                    
+                    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                    heightLeft -= pageHeight;
+                    
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                        heightLeft -= pageHeight;
+                    }
+                    
+                    const fileName = `Health_Report_Analysis_${langName}_${new Date().toISOString().split('T')[0]}.pdf`;
+                    pdf.save(fileName);
+                    showMessage('PDF downloaded successfully with Unicode support!', 'success');
+                    
+                    if (wasHidden) {
+                        container.classList.add('hidden');
+                    }
+                }).catch(error => {
+                    console.error('PDF generation error:', error);
+                    showMessage('Failed to generate PDF: ' + error.message, 'error');
+                    
+                    if (wasHidden) {
+                        container.classList.add('hidden');
+                    }
+                });
+            }, 500);
+        }
+        
+        function printReport() {
+            const container = document.getElementById('analysis-results-container');
+            if (!container || container.classList.contains('hidden')) {
+                showMessage('No analysis results to print. Please analyze a report first.', 'error');
+                return;
+            }
+            
+            // Show the container if hidden
+            const wasHidden = container.classList.contains('hidden');
+            if (wasHidden) {
+                container.classList.remove('hidden');
+            }
+            
+            window.print();
+            
+            if (wasHidden) {
+                setTimeout(() => container.classList.add('hidden'), 100);
+            }
+        }
+        
+        function copySummary() {
+            const summaryTranslated = document.getElementById('summary-translated');
+            const summaryEnglish = document.getElementById('summary-english');
+            const criticalSignals = document.getElementById('critical-signals-list');
+            const healthInsights = document.getElementById('health-insights-container');
+            
+            if (!summaryTranslated || !summaryTranslated.textContent.trim()) {
+                showMessage('No summary available to copy.', 'error');
+                return;
+            }
+            
+            // Get current language for header
+            const currentLang = document.getElementById('language')?.value || 'en';
+            const langNames = { 'en': 'English', 'hi': 'Hindi', 'mr': 'Marathi', 'ta': 'Tamil', 'te': 'Telugu' };
+            const langName = langNames[currentLang] || 'English';
+            
+            // Extract text content properly (handles Unicode correctly)
+            const getTextContent = (element) => {
+                if (!element) return '';
+                // Use innerText for better Unicode handling, fallback to textContent
+                return (element.innerText || element.textContent || '').trim();
+            };
+            
+            let textToCopy = '=== HEALTH REPORT ANALYSIS ===\n';
+            textToCopy += `Language: ${langName}\n`;
+            textToCopy += `Date: ${new Date().toLocaleDateString()}\n\n`;
+            
+            textToCopy += 'SUMMARY (' + langName + '):\n';
+            textToCopy += getTextContent(summaryTranslated) + '\n\n';
+            
+            if (summaryEnglish && getTextContent(summaryEnglish)) {
+                textToCopy += 'ENGLISH SUMMARY:\n';
+                textToCopy += getTextContent(summaryEnglish) + '\n\n';
+            }
+            
+            if (criticalSignals && criticalSignals.children.length > 0) {
+                textToCopy += 'CRITICAL SIGNALS:\n';
+                Array.from(criticalSignals.children).forEach(li => {
+                    const signalText = getTextContent(li);
+                    if (signalText && !signalText.includes('No critical signals')) {
+                        textToCopy += '• ' + signalText + '\n';
+                    }
+                });
+                textToCopy += '\n';
+            }
+            
+            if (healthInsights && getTextContent(healthInsights)) {
+                textToCopy += 'HEALTH INSIGHTS:\n';
+                textToCopy += getTextContent(healthInsights) + '\n\n';
+            }
+            
+            textToCopy += '---\n';
+            textToCopy += 'Generated by AI Medical Report Analyzer\n';
+            
+            // Copy to clipboard with Unicode support
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(textToCopy).then(() => {
+                    showMessage('Summary copied to clipboard!', 'success');
+                }).catch(err => {
+                    console.error('Clipboard API failed:', err);
+                    // Fallback method
+                    copyTextFallback(textToCopy);
+                });
+            } else {
+                // Fallback for older browsers
+                copyTextFallback(textToCopy);
+            }
+        }
+        
+        function copyTextFallback(textToCopy) {
+            // Fallback: Create textarea and copy
+            const textarea = document.createElement('textarea');
+            textarea.value = textToCopy;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.top = '0';
+            textarea.setAttribute('readonly', '');
+            document.body.appendChild(textarea);
+            
+            // Select and copy
+            textarea.select();
+            textarea.setSelectionRange(0, textToCopy.length);
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showMessage('Summary copied to clipboard!', 'success');
+                } else {
+                    showMessage('Please select and copy manually.', 'error');
+                }
+            } catch (err) {
+                console.error('Fallback copy failed:', err);
+                showMessage('Failed to copy. Please select and copy manually.', 'error');
+            }
+            
+            document.body.removeChild(textarea);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Apply initial translations
+            applyTranslations(state.uiTranslations);
+            
+            // Setup Export & Share button handlers
+            document.getElementById('export-pdf-btn')?.addEventListener('click', exportToPDF);
+            document.getElementById('print-btn')?.addEventListener('click', printReport);
+            document.getElementById('copy-summary-btn')?.addEventListener('click', copySummary);
+            
+            // Apply UI language instantly on selection change
+            document.getElementById('language').addEventListener('change', async (e) => {
+                const lang = e.target.value || 'en';
+                try {
+                    const res = await fetch(`/translations/${lang}`);
+                    if (!res.ok) throw new Error('Failed to fetch translations');
+                    const t = await res.json();
+                    applyTranslations(t);
+                    updateInstructionModal(t); // Update modal with new language
+                    
+                    // Refresh health library entry if one is currently displayed
+                    if (state.currentHealthLibraryTerm && window.showHealthLibraryEntry) {
+                        window.showHealthLibraryEntry(state.currentHealthLibraryTerm);
+                    }
+                    
+                    showMessage('Language applied.', 'success');
+                } catch (err) {
+                    console.error(err);
+                    showMessage('Failed to apply language.', 'error');
+                }
+            });
+            
+            // Show instruction modal on page load
+            showInstructionModal();
+            
+            // Handle form submission
+            document.getElementById('analysis-form').addEventListener('submit', handleAnalysisSubmit);
+            
+            // Instruction modal language selector
+            const instructionModalLang = document.getElementById('instruction-modal-language');
+            const mainLangSelector = document.getElementById('language');
+            
+            // Sync instruction modal language with main language selector
+            if (instructionModalLang && mainLangSelector) {
+                instructionModalLang.value = mainLangSelector.value;
+                
+                // When instruction modal language changes, update modal content and main selector
+                instructionModalLang.addEventListener('change', async (e) => {
+                    const lang = e.target.value || 'en';
+                    mainLangSelector.value = lang; // Sync with main selector
+                    
+                    try {
+                        const res = await fetch(`/translations/${lang}`);
+                        if (!res.ok) throw new Error('Failed to fetch translations');
+                        const t = await res.json();
+                        updateInstructionModal(t); // Update modal content
+                        state.uiTranslations = t; // Update state
+                    } catch (err) {
+                        console.error(err);
+                        showMessage('Failed to change language.', 'error');
+                    }
+                });
+                
+                // When main language selector changes, sync with modal selector
+                mainLangSelector.addEventListener('change', (e) => {
+                    instructionModalLang.value = e.target.value;
+                });
+            }
+            
+            // Instruction modal event handlers
+            document.getElementById('instruction-modal-acknowledge-btn').addEventListener('click', () => {
+                hideInstructionModal();
+                showMessage('Thank you for reading the instructions. You can now upload your report.', 'success');
+            });
+            
+            document.getElementById('instruction-modal-close-btn').addEventListener('click', () => {
+                hideInstructionModal();
+            });
+            
+            document.getElementById('instruction-modal-close-btn-2').addEventListener('click', () => {
+                hideInstructionModal();
+            });
+            
+            // Close modal when clicking outside
+            document.getElementById('instruction-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'instruction-modal') {
+                    // Don't allow closing by clicking outside - user must acknowledge
+                    // hideInstructionModal();
+                }
+            });
+
+            // Handle audio playback clicks
+            document.getElementById('play-translated-audio').addEventListener('click', async () => {
+                const audio = document.getElementById('audio-translated');
+                const button = document.getElementById('play-translated-audio');
+                
+                if (!audio.src || audio.src === '') {
+                    showMessage('Audio not ready. Please wait for analysis to complete.', 'error');
+                    return;
+                }
+                
+                try {
+                    if (audio.paused) {
+                        await audio.play();
+                        button.innerHTML = '<i class="fas fa-pause"></i> <span id="ui-play-audio">Playing...</span>';
+                        button.classList.remove('bg-blue-500', 'hover:bg-blue-600');
+                        button.classList.add('bg-green-500', 'hover:bg-green-600');
+                    } else {
+                        audio.pause();
+                        const playText = state.uiTranslations.play_audio || 'Play Audio';
+                        button.innerHTML = `<i class="fas fa-volume-up"></i> <span id="ui-play-audio">${playText}</span>`;
+                        button.classList.remove('bg-green-500', 'hover:bg-green-600');
+                        button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+                    }
+                } catch (error) {
+                    console.error('Audio playback error:', error);
+                    showMessage('Audio playback failed. Please check your browser settings.', 'error');
+                }
+            });
+            
+            document.getElementById('play-english-audio').addEventListener('click', async () => {
+                const audio = document.getElementById('audio-english');
+                const button = document.getElementById('play-english-audio');
+                
+                if (!audio.src || audio.src === '') {
+                    showMessage('Audio not ready. Please wait for analysis to complete.', 'error');
+                    return;
+                }
+                
+                try {
+                    if (audio.paused) {
+                        await audio.play();
+                        button.innerHTML = '<i class="fas fa-pause"></i> <span id="ui-play-english-audio">Playing...</span>';
+                        button.classList.remove('bg-gray-500', 'hover:bg-gray-600');
+                        button.classList.add('bg-green-500', 'hover:bg-green-600');
+                    } else {
+                        audio.pause();
+                        const playText = state.uiTranslations.play_english_audio || 'Play English Audio';
+                        button.innerHTML = `<i class="fas fa-volume-up"></i> <span id="ui-play-english-audio">${playText}</span>`;
+                        button.classList.remove('bg-green-500', 'hover:bg-green-600');
+                        button.classList.add('bg-gray-500', 'hover:bg-gray-600');
+                    }
+                } catch (error) {
+                    console.error('Audio playback error:', error);
+                    showMessage('Audio playback failed. Please check your browser settings.', 'error');
+                }
+            });
+            
+            // Reset button text when audio ends
+            document.getElementById('audio-translated').addEventListener('ended', () => {
+                const button = document.getElementById('play-translated-audio');
+                const playText = state.uiTranslations.play_audio || 'Play Audio';
+                button.innerHTML = `<i class="fas fa-volume-up"></i> <span id="ui-play-audio">${playText}</span>`;
+                button.classList.remove('bg-green-500', 'hover:bg-green-600');
+                button.classList.add('bg-blue-500', 'hover:bg-blue-600');
+            });
+            
+            document.getElementById('audio-english').addEventListener('ended', () => {
+                const button = document.getElementById('play-english-audio');
+                const playText = state.uiTranslations.play_english_audio || 'Play English Audio';
+                button.innerHTML = `<i class="fas fa-volume-up"></i> <span id="ui-play-english-audio">${playText}</span>`;
+                button.classList.remove('bg-green-500', 'hover:bg-green-600');
+                button.classList.add('bg-gray-500', 'hover:bg-gray-600');
+            });
+        });
+
+        const showMessage = (message, type = 'success') => {
+            const box = document.getElementById('message-box');
+            if (!box) return; // Safety check
+            box.textContent = message;
+            box.className = 'fixed top-4 right-4 p-4 rounded-lg shadow-lg text-white transition duration-300 ease-in-out';
+            if (type === 'success') {
+                box.classList.add('bg-green-500');
+                box.classList.remove('bg-red-500', 'bg-gray-500');
+            } else if (type === 'error') {
+                box.classList.add('bg-red-500');
+                box.classList.remove('bg-green-500', 'bg-gray-500');
+            } else {
+                box.classList.add('bg-gray-500');
+                box.classList.remove('bg-green-500', 'bg-red-500');
+            }
+            box.style.display = 'block';
+            setTimeout(() => {
+                box.style.display = 'none';
+            }, 5000);
+        };
+
+        // Instruction Modal Functions
+        function updateInstructionModal(translations) {
+            const t = translations || state.uiTranslations;
+            const elements = [
+                {id: 'instruction-modal-title-text', text: t.instruction_modal_title},
+                {id: 'instruction-modal-disclaimer', text: t.instruction_modal_disclaimer},
+                {id: 'instruction-modal-text1', text: t.instruction_modal_text1},
+                {id: 'instruction-modal-text2', text: t.instruction_modal_text2},
+                {id: 'instruction-modal-text3', text: t.instruction_modal_text3},
+                {id: 'instruction-modal-text4', text: t.instruction_modal_text4},
+                {id: 'instruction-modal-step1', text: t.instruction_modal_step1},
+                {id: 'instruction-modal-step2', text: t.instruction_modal_step2},
+                {id: 'instruction-modal-step3', text: t.instruction_modal_step3},
+                {id: 'instruction-modal-step4', text: t.instruction_modal_step4},
+                {id: 'instruction-modal-step5', text: t.instruction_modal_step5},
+                {id: 'instruction-modal-acknowledge-text', text: t.instruction_modal_acknowledge},
+                {id: 'instruction-modal-close-text', text: t.instruction_modal_close},
+            ];
+            
+            elements.forEach(item => {
+                const element = document.getElementById(item.id);
+                if (element && item.text) {
+                    element.textContent = item.text;
+                }
+            });
+        }
+        
+        function showInstructionModal() {
+            const modal = document.getElementById('instruction-modal');
+            const form = document.getElementById('analysis-form');
+            const fileInput = document.getElementById('report_file');
+            const analyzeBtn = document.getElementById('ui-button-analyze');
+            
+            // Disable form until acknowledged
+            if (form) form.style.pointerEvents = 'none';
+            if (fileInput) fileInput.disabled = true;
+            if (analyzeBtn) analyzeBtn.disabled = true;
+            
+            // Show modal
+            if (modal) {
+                modal.classList.remove('hidden');
+                updateInstructionModal(state.uiTranslations);
+            }
+        }
+        
+        function hideInstructionModal() {
+            const modal = document.getElementById('instruction-modal');
+            const form = document.getElementById('analysis-form');
+            const fileInput = document.getElementById('report_file');
+            const analyzeBtn = document.getElementById('ui-button-analyze');
+            
+            // Hide modal
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+            
+            // Enable form
+            if (form) form.style.pointerEvents = 'auto';
+            if (fileInput) fileInput.disabled = false;
+            if (analyzeBtn) analyzeBtn.disabled = false;
+        }
+
+        const applyTranslations = (translations) => {
+            state.uiTranslations = translations;
+            // List of elements to be translated (using current state for robustness)
+            const elements = [
+                {id: 'ui-title', text: translations.title},
+                {id: 'ui-section-health-title', text: translations.section_health_title},
+                {id: 'ui-main-title', text: translations.title},
+                {id: 'ui-subtitle', text: translations.subtitle},
+                {id: 'ui-section-1-title', text: translations.section_1_title},
+                {id: 'ui-upload-label', text: translations.upload_label},
+                {id: 'ui-translate-label', text: translations.translate_label},
+                {id: 'ui-button-analyze', text: translations.button_analyze},
+                {id: 'ui-analysis-title', text: translations.analysis_title},
+                {id: 'ui-section-2-title', text: translations.section_2_title},
+                {id: 'ui-summary-selected-lang', text: translations.summary_selected_lang},
+                {id: 'ui-play-audio', text: translations.play_audio},
+                {id: 'ui-summary-english', text: translations.summary_english},
+                {id: 'ui-play-english-audio', text: translations.play_english_audio},
+                {id: 'ui-section-3-title', text: translations.section_3_title},
+                {id: 'no-critical-signals', text: translations.no_critical_signals},
+                {id: 'ui-section-4-title', text: translations.section_4_title},
+                {id: 'ui-no-therapy', text: translations.no_therapy},
+                {id: 'ui-section-5-title', text: translations.section_5_title},
+                {id: 'qa-input', placeholder: translations.qa_placeholder},
+                {id: 'qa-ask-button', text: translations.qa_ask_button},
+                {id: 'ui-qa-initial-msg', text: translations.qa_initial_msg},
+                {id: 'ui-section-6-title', text: translations.section_6_title},
+                {id: 'ui-ner-title', text: translations.ner_title},
+                {id: 'ui-badge-multilang', text: translations.badge_multilang},
+                {id: 'ui-badge-ai', text: translations.badge_ai},
+                {id: 'ui-badge-therapy', text: translations.badge_therapy},
+                {id: 'ui-export-pdf-text', text: translations.export_pdf},
+                {id: 'ui-print-text', text: translations.print},
+                {id: 'ui-copy-text', text: translations.copy},
+                {id: 'ui-section-health-library-title', text: translations.section_health_library_title},
+                {id: 'ui-health-library-description', text: translations.health_library_description},
+                {id: 'ui-section-consistency-title', text: translations.section_consistency_title},
+                {id: 'ui-section-test-recommendations-title', text: translations.section_test_recommendations_title},
+                {id: 'ui-section-emergency-plan-title', text: translations.section_emergency_plan_title},
+            ];
+            
+            // Update placeholder for health library search
+            const healthLibSearch = document.getElementById('health-library-search');
+            if (healthLibSearch && translations.health_library_search_placeholder) {
+                healthLibSearch.placeholder = translations.health_library_search_placeholder;
+            }
+            
+            // Update test recommendations intro text
+            const testRecIntro = document.getElementById('test-recommendations-intro');
+            if (testRecIntro && translations.test_recommendations_intro) {
+                testRecIntro.textContent = translations.test_recommendations_intro;
+            }
+            
+            // Update instruction modal if it's visible
+            const modal = document.getElementById('instruction-modal');
+            if (modal && !modal.classList.contains('hidden')) {
+                updateInstructionModal(translations);
+            }
+
+            elements.forEach(item => {
+                const element = document.getElementById(item.id);
+                if (element && item.text) {
+                    element.textContent = item.text;
+                } else if (element && item.placeholder) {
+                    element.placeholder = item.placeholder;
+                }
+            });
+        };
+
+        const handleAnalysisSubmit = async (e) => {
+            e.preventDefault();
+            
+            // Check if modal was acknowledged (show it if not)
+            const modal = document.getElementById('instruction-modal');
+            if (modal && !modal.classList.contains('hidden')) {
+                showMessage('Please read and acknowledge the important instructions first.', 'error');
+                return;
+            }
+            
+            const form = e.target;
+            const formData = new FormData(form);
+            const loadingIndicator = document.getElementById('loading');
+            const resultsContainer = document.getElementById('analysis-results-container');
+            
+            // --- Reset UI ---
+            resultsContainer.classList.add('hidden');
+            document.getElementById('summary-translated').innerHTML = '';
+            document.getElementById('summary-english').innerHTML = '';
+            document.getElementById('ocr-text').textContent = '';
+            document.getElementById('ner-list').textContent = '';
+            document.getElementById('play-translated-audio').disabled = true;
+            document.getElementById('play-english-audio').disabled = true;
+            // Reset new sections
+            document.getElementById('consistency-section')?.classList.add('hidden');
+            document.getElementById('test-recommendations-section')?.classList.add('hidden');
+            document.getElementById('emergency-plan-section')?.classList.add('hidden');
+            
+            // Use current translations for initial reset states
+            document.getElementById('critical-signals-list').innerHTML = `<li id="no-critical-signals" class="text-green-600 italic">${state.uiTranslations.no_critical_signals}</li>`;
+            document.getElementById('therapy-recommendations').innerHTML = `<p id="ui-no-therapy" class="italic text-gray-500">${state.uiTranslations.no_therapy}</p>`;
+            document.getElementById('qa-messages').innerHTML = `<p class="text-gray-500">${state.uiTranslations.qa_initial_msg}</p>`;
+
+            loadingIndicator.style.display = 'flex';
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    // Handle API/Server side errors
+                    let errorMsg = `HTTP error! Status: ${response.status}.`;
+                    try {
+                        const errorData = await response.json();
+                        errorMsg = errorData.error || errorMsg;
+                    } catch {
+                        errorMsg = `Server error. Check Python console for details (Status: ${response.status}).`;
+                    }
+                    throw new Error(errorMsg);
+                }
+
+                const data = await response.json();
+                
+                if (!data.success) {
+                    showMessage(data.error || 'Analysis failed. Please try again.', 'error');
+                    loadingIndicator.style.display = 'none';
+                    return;
+                }
+                
+                // Always show results if success is true, even if some data is empty
+                if (data.success) {
+                    // 1. Apply new UI Translations
+                    applyTranslations(data.ui_translations);
+
+                    // 2. Set OCR Context
+                    state.ocrText = data.input_ocr_text;
+                    document.getElementById('ocr-text').textContent = data.input_ocr_text;
+                    document.getElementById('qa-messages').innerHTML = `<p class="text-green-600 italic">${data.ui_translations.qa_context_ready}</p>`;
+                    document.getElementById('qa-ask-button').disabled = false;
+
+                    // 3. Display Summaries (HTML for markdown)
+                    document.getElementById('summary-translated').innerHTML = formatMarkdown(data.summary_translated);
+                    document.getElementById('summary-english').innerHTML = formatMarkdown(data.layman_summary_en);
+
+                    // 4. Critical Signals (prefer localized labels from server)
+                    const signalsList = document.getElementById('critical-signals-list');
+                    signalsList.innerHTML = '';
+                    const localized = (data.critical_signals_i18n && data.critical_signals_i18n.length) ? data.critical_signals_i18n : (data.critical_signals || []);
+                    if (localized.length > 0) {
+                        localized.forEach(signal => {
+                            const li = document.createElement('li');
+                            li.className = 'text-red-700 font-medium';
+                            const labelCurrent = (data.ui_translations && data.ui_translations.label_current_value) || 'Current Value';
+                            li.innerHTML = `<strong>${signal.signal}:</strong> ${labelCurrent}: ${signal.value}`;
+                            signalsList.appendChild(li);
+                        });
+                    } else {
+                        signalsList.innerHTML = `<li id="no-critical-signals" class="text-green-600 italic">${data.ui_translations.no_critical_signals}</li>`;
+                    }
+                    
+                    // 5. NEW: Display Consistency Warnings
+                    const consistencySection = document.getElementById('consistency-section');
+                    const consistencyResults = document.getElementById('consistency-results');
+                    if (data.consistency_warnings && data.consistency_warnings.length > 0) {
+                        consistencySection.classList.remove('hidden');
+                        let html = '';
+                        data.consistency_warnings.forEach(warning => {
+                            const severityClass = warning.severity === 'high' ? 'bg-red-100 border-red-300 text-red-800' :
+                                                   warning.severity === 'medium' ? 'bg-yellow-100 border-yellow-300 text-yellow-800' :
+                                                   'bg-blue-100 border-blue-300 text-blue-800';
+                            const icon = warning.type === 'warning' ? '⚠️' : 'ℹ️';
+                            html += `
+                                <div class="${severityClass} border-2 rounded-lg p-4 mb-3">
+                                    <div class="flex items-start gap-2">
+                                        <span class="text-xl">${icon}</span>
+                                        <div class="flex-1">
+                                            <p class="font-semibold mb-2">${warning.type === 'warning' ? data.ui_translations.consistency_warning : data.ui_translations.consistency_info}</p>
+                                            <p class="text-sm mb-2">${warning.message}</p>
+                                            ${warning.recommendation ? `<p class="text-sm font-medium mt-2">💡 <strong>Recommendation:</strong> ${warning.recommendation}</p>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        consistencyResults.innerHTML = html;
+                    } else {
+                        consistencySection.classList.add('hidden');
+                    }
+
+                    // 6. NEW: Display Test Recommendations
+                    const testRecSection = document.getElementById('test-recommendations-section');
+                    const testRecList = document.getElementById('test-recommendations-list');
+                    const testRecIntro = document.getElementById('test-recommendations-intro');
+                    if (data.test_recommendations && data.test_recommendations.length > 0) {
+                        testRecSection.classList.remove('hidden');
+                        testRecIntro.textContent = data.ui_translations.test_recommendations_intro;
+                        let html = '<div class="space-y-3">';
+                        data.test_recommendations.forEach((rec, index) => {
+                            const priorityBadge = rec.priority === 'high' ? 'bg-red-500 text-white' :
+                                                  rec.priority === 'medium' ? 'bg-yellow-500 text-white' :
+                                                  'bg-blue-500 text-white';
+                            html += `
+                                <div class="bg-white border-2 border-indigo-200 rounded-lg p-4 shadow-sm">
+                                    <div class="flex items-start justify-between mb-2">
+                                        <h4 class="font-semibold text-gray-800">${rec.test}</h4>
+                                        <span class="${priorityBadge} text-xs px-2 py-1 rounded-full">${rec.priority.toUpperCase()}</span>
+                                    </div>
+                                    <p class="text-sm text-gray-600 mb-2"><strong>${data.ui_translations.reason_label}:</strong> ${rec.reason}</p>
+                                    <div class="flex gap-4 text-xs text-gray-500">
+                                        <span><strong>${data.ui_translations.timeframe_label}:</strong> ${rec.timeframe}</span>
+                                        <span><strong>${data.ui_translations.urgency_label}:</strong> ${rec.urgency}</span>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        html += '</div>';
+                        testRecList.innerHTML = html;
+                    } else {
+                        testRecSection.classList.add('hidden');
+                    }
+
+                    // 7. NEW: Display Emergency Action Plan
+                    const emergencySection = document.getElementById('emergency-plan-section');
+                    const emergencyContent = document.getElementById('emergency-plan-content');
+                    if (data.emergency_plan) {
+                        emergencySection.classList.remove('hidden');
+                        const plan = data.emergency_plan;
+                        let html = `
+                            <div class="bg-red-100 border-2 border-red-300 rounded-lg p-4 mb-4">
+                                <p class="font-bold text-red-800 mb-2">🚨 ${plan.condition}</p>
+                                <p class="text-sm text-red-700">${data.ui_translations.emergency_plan_intro}</p>
+                            </div>
+                            
+                            <div class="space-y-4">
+                                <div class="bg-yellow-50 border-l-4 border-yellow-500 p-3 rounded">
+                                    <h4 class="font-bold text-yellow-800 mb-2">${data.ui_translations.do_now_label}</h4>
+                                    <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                        ${plan.do_now.map(item => `<li>${item}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-blue-50 border-l-4 border-blue-500 p-3 rounded">
+                                    <h4 class="font-bold text-blue-800 mb-2">${data.ui_translations.do_today_label}</h4>
+                                    <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                        ${plan.do_today.map(item => `<li>${item}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-green-50 border-l-4 border-green-500 p-3 rounded">
+                                    <h4 class="font-bold text-green-800 mb-2">${data.ui_translations.do_this_week_label}</h4>
+                                    <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                        ${plan.do_this_week.map(item => `<li>${item}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-red-50 border-l-4 border-red-500 p-3 rounded">
+                                    <h4 class="font-bold text-red-800 mb-2">${data.ui_translations.go_to_er_label}</h4>
+                                    <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                        ${plan.go_to_er_if.map(item => `<li>${item}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-purple-50 border-l-4 border-purple-500 p-3 rounded">
+                                    <h4 class="font-bold text-purple-800 mb-2">${data.ui_translations.what_to_tell_doctor_label}</h4>
+                                    <p class="text-sm text-gray-700">${plan.what_to_tell_doctor}</p>
+                                </div>
+                                
+                                <div class="bg-orange-50 border-l-4 border-orange-500 p-3 rounded">
+                                    <h4 class="font-bold text-orange-800 mb-2">${data.ui_translations.what_not_to_do_label}</h4>
+                                    <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                                        ${plan.what_not_to_do.map(item => `<li>${item}</li>`).join('')}
+                                    </ul>
+                                </div>
+                                
+                                <div class="bg-gray-50 border-l-4 border-gray-500 p-3 rounded">
+                                    <h4 class="font-bold text-gray-800 mb-2">${data.ui_translations.additional_info_label}</h4>
+                                    <p class="text-sm text-gray-700">${plan.additional_info}</p>
+                                </div>
+                            </div>
+                        `;
+                        emergencyContent.innerHTML = html;
+                    } else {
+                        emergencySection.classList.add('hidden');
+                    }
+
+                    // Make medical terms clickable after summary is displayed
+                    // Use longer timeout to ensure HTML is fully rendered
+                    setTimeout(() => {
+                        console.log('Making terms clickable...');
+                        makeTermsClickable();
+                        
+                        // Set up delegated click handler on parent divs (works even if direct handlers fail)
+                        const summaryTranslated = document.getElementById('summary-translated');
+                        const summaryEnglish = document.getElementById('summary-english');
+                        
+                        // Set up delegated click handler (don't clone - just add listener once)
+                        const setupDelegatedHandler = function(container, containerName) {
+                            // Use a flag to ensure we only add listener once per container
+                            if (container.dataset.clickHandlerAttached === 'true') {
+                                return; // Already attached
+                            }
+                            container.dataset.clickHandlerAttached = 'true';
+                            
+                            container.addEventListener('click', function(e) {
+                                let clickedElement = e.target;
+                                
+                                // Traverse up the DOM to find health-term-link
+                                let maxDepth = 10; // Prevent infinite loops
+                                let depth = 0;
+                                while (clickedElement && clickedElement !== container && depth < maxDepth) {
+                                    if (clickedElement.classList && clickedElement.classList.contains('health-term-link')) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        
+                                        const termKey = clickedElement.getAttribute('data-term-key');
+                                        if (termKey) {
+                                            console.log('🟢 Delegated click on:', termKey, 'in', containerName);
+                                            if (window.showHealthLibraryEntry) {
+                                                // This will scroll to Health Library and show the entry
+                                                window.showHealthLibraryEntry(termKey);
+                                            } else {
+                                                console.error('❌ showHealthLibraryEntry not found');
+                                            }
+                                        }
+                                        return;
+                                    }
+                                    clickedElement = clickedElement.parentElement;
+                                    depth++;
+                                }
+                            }, true); // Use capture phase to catch early
+                        };
+                        
+                        if (summaryTranslated) {
+                            setupDelegatedHandler(summaryTranslated, 'summary-translated');
+                        }
+                        
+                        if (summaryEnglish) {
+                            setupDelegatedHandler(summaryEnglish, 'summary-english');
+                        }
+                    }, 1000);
+                    
+                    // 4b. Health Status & Insights
+                    const insightsDiv = document.getElementById('health-insights-container');
+                    insightsDiv.innerHTML = '';
+                    const insights = data.health_insights || {};
+                    
+                    if (!insights.overall_status || insights.overall_status === 'insufficient_data') {
+                        insightsDiv.innerHTML = `<p class="text-gray-500 italic">${data.ui_translations.health_no_data || 'No health insights available for this report.'}</p>`;
+                    } else {
+                        // Status badge color
+                        const statusColors = {
+                            'excellent': 'bg-green-100 text-green-800 border-green-300',
+                            'good': 'bg-blue-100 text-blue-800 border-blue-300',
+                            'monitor': 'bg-yellow-100 text-yellow-800 border-yellow-300',
+                            'needs_attention': 'bg-red-100 text-red-800 border-red-300',
+                        };
+                        
+                        // Overall Health Score Card
+                        const scoreCard = document.createElement('div');
+                        scoreCard.className = 'bg-gradient-to-r from-indigo-50 to-purple-50 p-6 rounded-xl border-2 border-indigo-200 mb-4';
+                        scoreCard.innerHTML = `
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h4 class="text-lg font-bold text-indigo-900 mb-2">${data.ui_translations.health_score_label || 'Overall Health Score'}</h4>
+                                    <p class="text-sm text-gray-700 mb-1">${insights.summary || 'Analysis complete'}</p>
+                                </div>
+                                <div class="text-center">
+                                    <div class="text-5xl font-extrabold text-indigo-700 mb-1">${insights.health_score || 0}</div>
+                                    <div class="text-sm text-gray-600">/ 100</div>
+                                    <span class="inline-block px-3 py-1 mt-2 rounded-full text-xs font-semibold ${statusColors[insights.overall_status] || 'bg-gray-100 text-gray-800'}">
+                                        ${insights.overall_status_label || insights.overall_status}
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                        insightsDiv.appendChild(scoreCard);
+                        
+                        // Statistics
+                        if (insights.statistics && insights.statistics.total_tests > 0) {
+                            const statsCard = document.createElement('div');
+                            statsCard.className = 'grid grid-cols-2 md:grid-cols-4 gap-3 mb-4';
+                            statsCard.innerHTML = `
+                                <div class="bg-white p-3 rounded-lg border border-gray-200 text-center">
+                                    <div class="text-2xl font-bold text-blue-600">${insights.statistics.total_tests}</div>
+                                    <div class="text-xs text-gray-600 mt-1">${data.ui_translations.total_tests || 'Total Tests'}</div>
+                                </div>
+                                <div class="bg-green-50 p-3 rounded-lg border border-green-200 text-center">
+                                    <div class="text-2xl font-bold text-green-600">${insights.statistics.normal}</div>
+                                    <div class="text-xs text-gray-600 mt-1">${data.ui_translations.normal || 'Normal'}</div>
+                                </div>
+                                <div class="bg-red-50 p-3 rounded-lg border border-red-200 text-center">
+                                    <div class="text-2xl font-bold text-red-600">${insights.statistics.abnormal}</div>
+                                    <div class="text-xs text-gray-600 mt-1">${data.ui_translations.abnormal || 'Abnormal'}</div>
+                                </div>
+                                <div class="bg-yellow-50 p-3 rounded-lg border border-yellow-200 text-center">
+                                    <div class="text-2xl font-bold text-yellow-600">${insights.statistics.high || 0}</div>
+                                    <div class="text-xs text-gray-600 mt-1">High / ${insights.statistics.low || 0} Low</div>
+                                </div>
+                            `;
+                            insightsDiv.appendChild(statsCard);
+                        }
+                        
+                        // Key Findings
+                        if (insights.key_findings && insights.key_findings.length > 0) {
+                            const findingsDiv = document.createElement('div');
+                            findingsDiv.className = 'mb-4';
+                            findingsDiv.innerHTML = `<h5 class="font-semibold text-gray-700 mb-2">${data.ui_translations.key_findings || 'Key Findings:'}</h5>`;
+                            const findingsList = document.createElement('div');
+                            findingsList.className = 'space-y-2';
+                            insights.key_findings.forEach(finding => {
+                                const findingItem = document.createElement('div');
+                                findingItem.className = `p-3 rounded-lg border ${finding.severity === 'severe' ? 'bg-red-50 border-red-200' : 'bg-yellow-50 border-yellow-200'}`;
+                                findingItem.innerHTML = `
+                                    <div class="flex items-start">
+                                        <span class="text-lg mr-2">${finding.status === 'high' ? '↗️' : '↙️'}</span>
+                                        <div class="flex-1">
+                                            <span class="font-semibold text-gray-800">${finding.test}:</span>
+                                            <span class="ml-2 text-gray-700">${finding.value}</span>
+                                            <p class="text-sm text-gray-600 mt-1">${finding.message}</p>
+                                        </div>
+                                    </div>
+                                `;
+                                findingsList.appendChild(findingItem);
+                            });
+                            findingsDiv.appendChild(findingsList);
+                            insightsDiv.appendChild(findingsDiv);
+                        }
+                        
+                        // Recommendations
+                        if (insights.recommendations && insights.recommendations.length > 0) {
+                            const recDiv = document.createElement('div');
+                            recDiv.className = 'bg-blue-50 p-4 rounded-lg border border-blue-200';
+                            recDiv.innerHTML = `<h5 class="font-semibold text-blue-900 mb-2">${data.ui_translations.recommendations || 'Recommendations:'}</h5>`;
+                            const recList = document.createElement('ul');
+                            recList.className = 'space-y-2';
+                            insights.recommendations.forEach(rec => {
+                                const recItem = document.createElement('li');
+                                recItem.className = 'text-sm text-gray-700';
+                                recItem.textContent = rec;
+                                recList.appendChild(recItem);
+                            });
+                            recDiv.appendChild(recList);
+                            insightsDiv.appendChild(recDiv);
+                        }
+                    }
+
+                    // 5. Natural Therapy Recommendations
+                    const therapyDiv = document.getElementById('therapy-recommendations');
+                    therapyDiv.innerHTML = '';
+                    const therapyKeys = Object.keys(data.therapy_recommendations);
+                    if (therapyKeys.length > 0) {
+                        therapyKeys.forEach(key => {
+                            const rec = data.therapy_recommendations[key];
+                            // Show evidence sources if available
+                            let evidenceSection = '';
+                            if (rec.evidence_sources && rec.evidence_sources.length > 0) {
+                                evidenceSection = `
+                                    <div class="mt-3 p-2 bg-blue-50 rounded border border-blue-200">
+                                        <p class="text-xs font-semibold text-blue-900 mb-1">📖 Evidence-Based Sources:</p>
+                                        <ul class="text-xs text-blue-800 space-y-1">
+                                            ${rec.evidence_sources.map(src => `<li>• ${src}</li>`).join('')}
+                                        </ul>
+                                    </div>
+                                `;
+                            }
+                            if (rec.explanation) {
+                                evidenceSection += `
+                                    <div class="mt-2 p-2 bg-green-50 rounded border border-green-200">
+                                        <p class="text-xs text-green-800"><strong>Why these poses help:</strong> ${rec.explanation}</p>
+                                    </div>
+                                `;
+                            }
+                            
+                            const card = document.createElement('div');
+                            card.className = 'bg-yellow-50 p-4 rounded-lg border border-yellow-200';
+                            card.innerHTML = `
+                                <h4 class="font-bold text-lg text-yellow-800 mb-2">${rec.condition} (${key.replace('_', ' ')}) - ${rec.layman_tip}</h4>
+                                <p class="font-medium text-gray-700 mt-2"><i class="fas fa-hand-holding-heart mr-2"></i> ${data.ui_translations.yoga_poses}</p>
+                                <ul class="ml-4 text-sm text-gray-600">
+                                    ${rec.natural_therapy.yoga_poses.map(p => `
+                                        <li class="flex items-center gap-4 my-3">
+                                            <img data-pose="${p}" alt="${p}" class="w-32 h-32 object-cover rounded-lg border-2 border-gray-300 bg-gray-100 shadow-md hover:shadow-lg transition duration-200" loading="lazy" style="min-width: 128px; min-height: 128px;" />
+                                            <span class="font-medium">${p}</span>
+                                        </li>
+                                    `).join('')}
+                                </ul>
+                                <p class="font-medium text-gray-700 mt-2"><i class="fas fa-wind mr-2"></i> ${data.ui_translations.pranayama}</p>
+                                <ul class="list-disc list-inside ml-4 text-sm text-gray-600">${rec.natural_therapy.pranayama.map(p => `<li>${p}</li>`).join('')}</ul>
+                                <p class="font-medium text-gray-700 mt-2"><i class="fas fa-utensils mr-2"></i> ${data.ui_translations.lifestyle_tips}</p>
+                                <ul class="list-disc list-inside ml-4 text-sm text-gray-600">${rec.natural_therapy.lifestyle.map(p => `<li>${p}</li>`).join('')}</ul>
+                                ${evidenceSection}
+                            `;
+                            therapyDiv.appendChild(card);
+
+                            // Fetch yoga pose images asynchronously with signal_key for better targeting
+                            card.querySelectorAll('img[data-pose]').forEach(async (img) => {
+                                const poseName = img.getAttribute('data-pose');
+                                const signalKey = key; // Use the signal key from the therapy recommendation
+                                
+                                // Set a placeholder initially
+                                const placeholder = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgdmlld0JveD0iMCAwIDEyOCAxMjgiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiBmaWxsPSIjRjNGNEY2Ii8+CjxwYXRoIGQ9Ik02NCA0MEw0OCA2NEw2NCA4OEw4MCA2NEw2NCA0MFoiIGZpbGw9IiNEMUQ1REIiLz4KPHN2ZyB4PSI1MCIgeT0iNTIiIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiM5Q0EzQUYiIHN0cm9rZS13aWR0aD0iMiI+CjxwYXRoIGQ9Ik0xMiA2VjE4TTYgMTJIMThNMTIgMkwxMiAyMk0yIDEySDEyTTEyIDIyTDEyIDIyTTIyIDEySDEyIi8+Cjwvc3ZnPgo8L3N2Zz4=';
+                                img.src = placeholder;
+                                img.crossOrigin = 'anonymous';
+                                
+                                // Set up error handler before trying to load
+                                img.onerror = function() {
+                                    console.warn(`Image failed to load for ${poseName}, keeping placeholder`);
+                                    // Keep placeholder on error
+                                };
+                                
+                                try {
+                                    // Include signal_key in request for better image targeting
+                                    const url = `/pose_image?name=${encodeURIComponent(poseName)}&signal_key=${encodeURIComponent(signalKey)}`;
+                                    const r = await fetch(url);
+                                    if (!r.ok) {
+                                        console.warn(`Pose image API returned status ${r.status} for ${poseName}`);
+                                        return;
+                                    }
+                                    const j = await r.json();
+                                    console.log(`Pose image response for ${poseName} (signal: ${signalKey}):`, j);
+                                    if (j.success && j.image_url && j.image_url !== null && j.image_url !== 'null' && j.image_url !== '' && j.image_url.trim() !== '') {
+                                        // Preload image to check if it's valid
+                                        const testImg = new Image();
+                                        testImg.crossOrigin = 'anonymous';
+                                        testImg.onload = function() {
+                                            img.src = j.image_url;
+                                            console.log(`✓ Image loaded successfully for ${poseName} (scraped for ${signalKey})`);
+                                        };
+                                        testImg.onerror = function() {
+                                            console.warn(`Image URL invalid for ${poseName}: ${j.image_url}`);
+                                            // Keep placeholder
+                                        };
+                                        testImg.src = j.image_url;
+                                    } else {
+                                        console.warn(`No valid image URL for pose: ${poseName}`, j);
+                                        // Keep placeholder
+                                    }
+                                } catch (error) {
+                                    console.error(`Error fetching pose image for ${poseName}:`, error);
+                                    // Keep placeholder on error
+                                }
+                            });
+                        });
+                    } else {
+                        therapyDiv.innerHTML = `<p id="ui-no-therapy" class="italic text-gray-500">${data.ui_translations.no_therapy}</p>`;
+                    }
+
+                    // 6. NER Output
+                    document.getElementById('ner-list').textContent = JSON.stringify(data.ner_entities, null, 2);
+
+                    // 7. TTS Audio Handling (The final fix relies on these functions)
+                    handleAudio(data.tts_audio_translated, 'audio-translated', 'play-translated-audio');
+                    handleAudio(data.tts_audio_en, 'audio-english', 'play-english-audio');
+                    
+                    // Show results
+                    resultsContainer.classList.remove('hidden');
+                    showMessage(data.ui_translations.analysis_title + ' complete!', 'success');
+
+                } else {
+                    throw new Error('Analysis failed.');
+                }
+
+            } catch (error) {
+                console.error("Analysis Error:", error);
+                showMessage(error.message, 'error');
+            } finally {
+                loadingIndicator.style.display = 'none';
+            }
+        };
+
+        const handleAudio = (ttsData, audioId, buttonId) => {
+            const audioPlayer = document.getElementById(audioId);
+            const playButton = document.getElementById(buttonId);
+
+            // Reset state
+            playButton.disabled = true;
+            audioPlayer.src = '';
+            audioPlayer.pause();
+            audioPlayer.currentTime = 0;
+            
+            // Check if audio data is present and valid
+            if (ttsData && !ttsData.error && ttsData.data) {
+                try {
+                    let blob;
+                    if (ttsData.mime === 'audio/wav') {
+                        // WAV format
+                        const wavBytes = base64ToArrayBuffer(ttsData.data);
+                        blob = new Blob([wavBytes], { type: 'audio/wav' });
+                    } else if (ttsData.mime === 'audio/mpeg' || ttsData.mime === 'audio/mp3') {
+                        // MP3 format (from gTTS)
+                        const mp3Bytes = base64ToArrayBuffer(ttsData.data);
+                        blob = new Blob([mp3Bytes], { type: 'audio/mpeg' });
+                    } else {
+                        // Fallback: PCM -> WAV
+                        const pcmBuffer = base64ToArrayBuffer(ttsData.data);
+                        const pcm16 = new Int16Array(pcmBuffer);
+                        blob = pcmToWav(pcm16, 16000);
+                    }
+                    
+                    // Create object URL and set as source
+                    const audioUrl = URL.createObjectURL(blob);
+                    audioPlayer.src = audioUrl;
+                    audioPlayer.load(); // Force reload
+                    
+                    // Enable button once audio is loaded
+                    audioPlayer.addEventListener('loadeddata', () => {
+                    playButton.disabled = false;
+                        console.log(`[AUDIO READY] ${audioId} size: ${blob.size} bytes, duration: ${audioPlayer.duration.toFixed(2)}s`);
+                        const lang = audioId === 'audio-translated' ? 'selected language' : 'English';
+                        showMessage(`${lang} audio ready. Click Play to listen!`, 'success');
+                    }, { once: true });
+                    
+                    // Handle loading errors
+                    audioPlayer.addEventListener('error', (e) => {
+                        console.error('Audio loading error:', e);
+                        playButton.disabled = true;
+                        showMessage('Audio loading failed. Please try again.', 'error');
+                    }, { once: true });
+                    
+                } catch (e) {
+                    console.error('Audio Conversion Error:', e);
+                    playButton.disabled = true;
+                    showMessage('Audio generation failed: Conversion error.', 'error');
+                }
+            } else {
+                console.warn('TTS data invalid:', ttsData);
+                playButton.disabled = true;
+                showMessage('TTS failed: ' + (ttsData?.error || 'No data from API'), 'error');
+            }
+        };
+
+        const formatMarkdown = (text) => {
+            if (!text) return '';
+            // Simple replacement for **bold** and <br>
+            text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            text = text.replace(/\n/g, '<br>');
+            return text;
+        };
+        
+        // --- Q&A BOT (Backend RAG) ---
+        document.getElementById('qa-ask-button').addEventListener('click', async () => {
+            const input = document.getElementById('qa-input');
+            const message = input.value.trim();
+            const messagesDiv = document.getElementById('qa-messages');
+            const lang = document.getElementById('language').value || 'en';
+
+            if (!state.ocrText) {
+                showMessage('Please run the analysis pipeline first to load the report context!', 'error');
+                return;
+            }
+            if (!message) return;
+
+            messagesDiv.innerHTML += `<p class="text-right text-purple-700 font-semibold">You: ${message}</p>`;
+            input.value = '';
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            try {
+                const res = await fetch('/qa', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: message, ocr_text: state.ocrText, language: lang })
+                });
+                const data = await res.json();
+                if (!data.success) throw new Error(data.error || 'QA failed');
+                const citations = (data.citations || []).map(c => `${c.id}`).join(', ');
+                messagesDiv.innerHTML += `<p class="text-left text-gray-800">${formatMarkdown(data.answer)}<br><span class="text-xs text-gray-500">Sources: ${citations}</span></p>`;
+            } catch (e) {
+                messagesDiv.innerHTML += `<p class="text-left text-red-600">Error: ${e.message}</p>`;
+            } finally {
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            }
+        });
+        
+        // Health Library Search and Click Handler
+        const healthLibrarySearch = document.getElementById('health-library-search');
+        const healthLibraryResults = document.getElementById('health-library-results');
+        const healthLibrarySelected = document.getElementById('health-library-selected');
+        
+        let searchTimeout;
+        
+        healthLibrarySearch.addEventListener('input', (e) => {
+            clearTimeout(searchTimeout);
+            const query = e.target.value.trim();
+            
+            if (query.length < 2) {
+                healthLibraryResults.classList.add('hidden');
+                healthLibrarySelected.classList.add('hidden');
+                return;
+            }
+            
+            searchTimeout = setTimeout(async () => {
+                try {
+                    // Get current language from selector
+                    const currentLang = document.getElementById('language').value || 'en';
+                    const response = await fetch(`/health_library/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(currentLang)}`);
+                    const data = await response.json();
+                    
+                    if (data.success && data.results.length > 0) {
+                        healthLibraryResults.classList.remove('hidden');
+                        healthLibraryResults.innerHTML = `
+                            <p class="text-sm font-semibold text-cyan-900 mb-2">Found ${data.count} term(s):</p>
+                            <div class="space-y-2">
+                                ${data.results.map(result => `
+                                    <button onclick="showHealthLibraryEntry('${result.key}')" 
+                                            class="w-full text-left p-2 bg-white rounded border border-cyan-300 hover:bg-cyan-100 transition-colors">
+                                        <strong class="text-cyan-800">${result.term}</strong>
+                                        <p class="text-xs text-gray-600 mt-1">${result.description.substring(0, 100)}...</p>
+                                    </button>
+                                `).join('')}
+                            </div>
+                        `;
+                    } else {
+                        healthLibraryResults.classList.remove('hidden');
+                        healthLibraryResults.innerHTML = '<p class="text-sm text-gray-500">No matching terms found.</p>';
+                    }
+                } catch (error) {
+                    console.error('Health library search error:', error);
+                }
+            }, 500);
+        });
+        
+        // Function to show health library entry and scroll to Health Library section
+        window.showHealthLibraryEntry = async function(term) {
+            try {
+                // First, scroll to the Health Library section
+                const healthLibrarySection = document.getElementById('health-library-section');
+                if (healthLibrarySection) {
+                    healthLibrarySection.scrollIntoView({ 
+                        behavior: 'smooth', 
+                        block: 'start',
+                        inline: 'nearest'
+                    });
+                    
+                    // Add a subtle highlight effect to draw attention
+                    healthLibrarySection.style.transition = 'box-shadow 0.3s ease';
+                    healthLibrarySection.style.boxShadow = '0 0 20px rgba(6, 182, 212, 0.5)';
+                    setTimeout(() => {
+                        healthLibrarySection.style.boxShadow = '';
+                    }, 2000);
+                }
+                
+                // Store current term key for language refresh
+                state.currentHealthLibraryTerm = term;
+                
+                // Get current language from selector
+                const currentLang = document.getElementById('language').value || 'en';
+                
+                // Fetch health library entry with language parameter
+                const response = await fetch(`/health_library/${encodeURIComponent(term)}?lang=${encodeURIComponent(currentLang)}`);
+                const data = await response.json();
+                
+                if (data.success && data.entry) {
+                    const entry = data.entry;
+                    
+                    // Get translated labels based on current language
+                    const labels = {
+                        'en': {
+                            normal_range: 'Normal Range:',
+                            why_important: "Why it's important:",
+                            common_causes_low: 'Common causes of LOW values:',
+                            common_causes_high: 'Common causes of HIGH values:',
+                            symptoms: 'Symptoms:',
+                            treatment: 'Treatment:'
+                        },
+                        'hi': {
+                            normal_range: 'सामान्य सीमा:',
+                            why_important: 'यह क्यों महत्वपूर्ण है:',
+                            common_causes_low: 'कम मान के सामान्य कारण:',
+                            common_causes_high: 'उच्च मान के सामान्य कारण:',
+                            symptoms: 'लक्षण:',
+                            treatment: 'उपचार:'
+                        },
+                        'mr': {
+                            normal_range: 'सामान्य मर्यादा:',
+                            why_important: 'हे का महत्त्वाचे आहे:',
+                            common_causes_low: 'कमी मूल्यांची सामान्य कारणे:',
+                            common_causes_high: 'उच्च मूल्यांची सामान्य कारणे:',
+                            symptoms: 'लक्षणे:',
+                            treatment: 'उपचार:'
+                        },
+                        'ta': {
+                            normal_range: 'சாதாரண வரம்பு:',
+                            why_important: 'இது ஏன் முக்கியமானது:',
+                            common_causes_low: 'குறைந்த மதிப்புகளின் பொதுவான காரணங்கள்:',
+                            common_causes_high: 'அதிக மதிப்புகளின் பொதுவான காரணங்கள்:',
+                            symptoms: 'அறிகுறிகள்:',
+                            treatment: 'சிகிச்சை:'
+                        },
+                        'te': {
+                            normal_range: 'సాధారణ పరిధి:',
+                            why_important: 'ఇది ఎందుకు ముఖ్యమైనది:',
+                            common_causes_low: 'తక్కువ విలువల యొక్క సాధారణ కారణాలు:',
+                            common_causes_high: 'ఎక్కువ విలువల యొక్క సాధారణ కారణాలు:',
+                            symptoms: 'లక్షణాలు:',
+                            treatment: 'చికిత్స:'
+                        }
+                    };
+                    
+                    const langLabels = labels[currentLang] || labels['en'];
+                    
+                    healthLibrarySelected.classList.remove('hidden');
+                    healthLibrarySelected.innerHTML = `
+                        <div class="bg-white p-4 rounded-lg border-2 border-cyan-300 shadow-md">
+                            <h4 class="text-xl font-bold text-cyan-900 mb-3">${entry.term}</h4>
+                            <p class="text-gray-700 mb-3">${entry.description}</p>
+                            ${entry.normal_range ? `<p class="text-sm text-gray-600 mb-2"><strong>${langLabels.normal_range}</strong> ${entry.normal_range}</p>` : ''}
+                            ${entry.why_important ? `<p class="text-sm text-gray-700 mb-2"><strong>${langLabels.why_important}</strong> ${entry.why_important}</p>` : ''}
+                            ${entry.common_causes_low ? `<div class="mt-3 p-2 bg-red-50 rounded border border-red-200">
+                                <p class="text-xs font-semibold text-red-900 mb-1">${langLabels.common_causes_low}</p>
+                                <p class="text-xs text-red-800">${entry.common_causes_low}</p>
+                            </div>` : ''}
+                            ${entry.common_causes_high ? `<div class="mt-2 p-2 bg-orange-50 rounded border border-orange-200">
+                                <p class="text-xs font-semibold text-orange-900 mb-1">${langLabels.common_causes_high}</p>
+                                <p class="text-xs text-orange-800">${entry.common_causes_high}</p>
+                            </div>` : ''}
+                            ${entry.symptoms ? `<div class="mt-3 p-2 bg-yellow-50 rounded border border-yellow-200">
+                                <p class="text-xs font-semibold text-yellow-900 mb-1">${langLabels.symptoms}</p>
+                                <p class="text-xs text-yellow-800">${entry.symptoms}</p>
+                            </div>` : ''}
+                            ${entry.treatment ? `<div class="mt-3 p-2 bg-green-50 rounded border border-green-200">
+                                <p class="text-xs font-semibold text-green-900 mb-1">${langLabels.treatment}</p>
+                                <p class="text-xs text-green-800">${entry.treatment}</p>
+                            </div>` : ''}
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error fetching health library entry:', error);
+            }
+        };
+        
+        // Make medical terms in summary clickable - improved version
+        function makeTermsClickable() {
+            console.log('makeTermsClickable called');
+            const summaryDivs = ['summary-translated', 'summary-english'];
+            const medicalTerms = {
+                'Hemoglobin': 'HEMOGLOBIN',
+                'WBC': 'WBC',
+                'White Blood Cell': 'WBC',
+                'RBC': 'RBC',
+                'Red Blood Cell': 'RBC',
+                'Platelet': 'PLATELET',
+                'RDW': 'RDW',
+                'FBS': 'FBS',
+                'Blood Sugar': 'FBS',
+                'Cholesterol': 'CHOLESTEROL',
+                'SGOT': 'SGOT',
+                'SGPT': 'SGPT',
+                'Anemia': 'ANEMIA',
+                'Diabetes': 'DIABETES'
+            };
+            
+            summaryDivs.forEach(divId => {
+                const div = document.getElementById(divId);
+                if (!div || !div.textContent || !div.textContent.trim()) {
+                    console.log(`Skipping ${divId}: div not found or empty`);
+                    return;
+                }
+                
+                // Use TreeWalker to process text nodes safely
+                const walker = document.createTreeWalker(
+                    div,
+                    NodeFilter.SHOW_TEXT,
+                    {
+                        acceptNode: function(node) {
+                            // Skip if parent is already a clickable link
+                            if (node.parentElement && (
+                                node.parentElement.classList.contains('health-term-link') ||
+                                node.parentElement.tagName === 'A'
+                            )) {
+                                return NodeFilter.FILTER_REJECT;
+                            }
+                            return NodeFilter.FILTER_ACCEPT;
+                        }
+                    },
+                    false
+                );
+                
+                const textNodes = [];
+                let node;
+                while (node = walker.nextNode()) {
+                    textNodes.push(node);
+                }
+                
+                // Process text nodes in reverse to avoid index shifts
+                for (let i = textNodes.length - 1; i >= 0; i--) {
+                    const textNode = textNodes[i];
+                    const text = textNode.textContent;
+                    
+                    // Sort terms by length (longest first) to match longest terms first
+                    const sortedTerms = Object.entries(medicalTerms).sort((a, b) => b[0].length - a[0].length);
+                    
+                    let replacements = [];
+                    sortedTerms.forEach(([term, key]) => {
+                        // Escape special regex characters
+                        const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        const regex = new RegExp(`\\b${escapedTerm}\\b`, 'gi');
+                        let match;
+                        while ((match = regex.exec(text)) !== null) {
+                            replacements.push({
+                                index: match.index,
+                                length: match[0].length,
+                                term: match[0],
+                                key: key
+                            });
+                        }
+                    });
+                    
+                    // Remove overlapping replacements (keep first match)
+                    replacements.sort((a, b) => a.index - b.index);
+                    const uniqueReplacements = [];
+                    let lastEnd = -1;
+                    replacements.forEach(repl => {
+                        if (repl.index >= lastEnd) {
+                            uniqueReplacements.push(repl);
+                            lastEnd = repl.index + repl.length;
+                        }
+                    });
+                    
+                    // Replace text node with fragment containing clickable links
+                    if (uniqueReplacements.length > 0) {
+                        const fragment = document.createDocumentFragment();
+                        let lastIndex = 0;
+                        
+                        uniqueReplacements.forEach(repl => {
+                            // Add text before match
+                            if (repl.index > lastIndex) {
+                                fragment.appendChild(document.createTextNode(text.substring(lastIndex, repl.index)));
+                            }
+                            
+                            // Create clickable span
+                            const span = document.createElement('span');
+                            span.className = 'health-term-link text-blue-600 underline cursor-pointer hover:text-blue-800';
+                            span.style.textDecoration = 'underline';
+                            span.style.cursor = 'pointer';
+                            span.style.userSelect = 'none'; // Prevent text selection
+                            span.style.webkitUserSelect = 'none'; // For Safari
+                            span.style.mozUserSelect = 'none'; // For Firefox
+                            span.style.msUserSelect = 'none'; // For IE/Edge
+                            span.textContent = repl.term;
+                            span.title = 'Click to learn more about ' + repl.term;
+                            span.setAttribute('role', 'button');
+                            span.setAttribute('tabindex', '0');
+                            
+                            // Store the key as a data attribute for debugging
+                            span.setAttribute('data-term-key', repl.key);
+                            
+                            // Capture the key in closure - CRITICAL for forEach loop
+                            const termKey = repl.key;
+                            const termText = repl.term;
+                            
+                            // SIMPLE, DIRECT CLICK HANDLER - No preventDefault on mousedown
+                            const handleClick = function(e) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                
+                                // Clear text selection
+                                if (window.getSelection) {
+                                    window.getSelection().removeAllRanges();
+                                }
+                                
+                                console.log('🔵 CLICKED TERM:', termText, 'KEY:', termKey);
+                                
+                                if (window.showHealthLibraryEntry) {
+                                    // This will scroll to Health Library and show the entry
+                                    window.showHealthLibraryEntry(termKey);
+                                } else {
+                                    console.error('❌ showHealthLibraryEntry function not found!');
+                                }
+                            };
+                            
+                            // Attach click handler
+                            span.addEventListener('click', handleClick, false);
+                            
+                            // Backup mouseup handler
+                            span.addEventListener('mouseup', function(e) {
+                                if (e.button === 0) { // Left click only
+                                    handleClick(e);
+                                }
+                            }, false);
+                            
+                            // Prevent text selection on mousedown (but don't block click)
+                            span.addEventListener('mousedown', function(e) {
+                                // Only prevent if it's not the primary button
+                                if (e.button !== 0) {
+                                    e.preventDefault();
+                                }
+                            }, false);
+                            
+                            // Prevent text selection
+                            span.addEventListener('selectstart', function(e) {
+                                e.preventDefault();
+                                return false;
+                            }, false);
+                            
+                            // Visual feedback
+                            span.addEventListener('mouseenter', function() {
+                                span.style.backgroundColor = 'rgba(59, 130, 246, 0.1)';
+                            });
+                            span.addEventListener('mouseleave', function() {
+                                span.style.backgroundColor = 'transparent';
+                            });
+                            
+                            // Also support Enter key and Space
+                            span.addEventListener('keydown', function(e) {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    console.log('Key pressed for term:', repl.term, 'Key:', termKey);
+                                    if (window.showHealthLibraryEntry) {
+                                        window.showHealthLibraryEntry(termKey);
+                                    }
+                                }
+                            });
+                            
+                            fragment.appendChild(span);
+                            console.log('✅ Created clickable span:', repl.term, '→', termKey);
+                            lastIndex = repl.index + repl.length;
+                        });
+                        
+                        // Add remaining text
+                        if (lastIndex < text.length) {
+                            fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
+                        }
+                        
+                        // Replace the text node
+                        textNode.parentNode.replaceChild(fragment, textNode);
+                        console.log(`✅ Replaced text node in ${divId} with ${uniqueReplacements.length} clickable term(s)`);
+                    }
+                }
+            });
+            
+            console.log('✅ makeTermsClickable completed for', summaryDivs.length, 'div(s)');
+        }
+        
+        // Setup with retry mechanism
+        function setupTermsClickable() {
+            // Try multiple times to ensure content is loaded
+            let attempts = 0;
+            const maxAttempts = 5;
+            
+            const tryMakeClickable = () => {
+                attempts++;
+                const summaryTranslated = document.getElementById('summary-translated');
+                const summaryEnglish = document.getElementById('summary-english');
+                
+                if ((summaryTranslated && summaryTranslated.textContent.trim()) ||
+                    (summaryEnglish && summaryEnglish.textContent.trim())) {
+                    makeTermsClickable();
+                } else if (attempts < maxAttempts) {
+                    setTimeout(tryMakeClickable, 300);
+                }
+            };
+            
+            // Initial attempt
+            setTimeout(tryMakeClickable, 500);
+        }
+        
+        // Initialize
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', setupTermsClickable);
+        } else {
+            setupTermsClickable();
+        }
+        
+    </script>
+</body>
+</html>
